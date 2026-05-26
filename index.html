@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gnotes</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary-gradient: linear-gradient(to right, #5ca6ff, #4a77ff);
+            --bg-color: #ffffff;
+            --search-bg: #ffffff;
+            --note-yellow: #fef9c3;
+            --delete-red: #f87171;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            background-color: #f3f4f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* Container que simula o corpo do smartphone */
+        .phone-container {
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            max-height: 900px;
+            background: var(--bg-color);
+            position: relative;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Gerenciamento seguro de telas para evitar bloqueio de cliques */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: none; /* Desativa completamente a tela inativa do mapa de cliques */
+            flex-direction: column;
+            background: #fff;
+            z-index: 1;
+        }
+
+        .screen.active {
+            display: flex; /* Exibe apenas a tela ativa */
+            z-index: 5;
+        }
+
+        /* --- HEADER --- */
+        .gnotes-header {
+            background: var(--primary-gradient);
+            color: white;
+            text-align: center;
+            padding: 14px 0;
+            font-size: 20px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            position: relative;
+        }
+
+        /* --- BARRA DE PESQUISA --- */
+        .search-container {
+            padding: 12px 16px;
+            background: #fff;
+        }
+        
+        .search-box {
+            display: flex;
+            align-items: center;
+            background: var(--search-bg);
+            border: 2px solid #000;
+            border-radius: 25px;
+            padding: 6px 14px;
+            height: 42px;
+        }
+
+        .search-box i {
+            color: #333;
+            font-size: 16px;
+        }
+
+        .search-box input {
+            flex: 1;
+            border: none;
+            outline: none;
+            padding: 0 8px;
+            font-size: 16px;
+            background: transparent;
+        }
+
+        /* --- LISTA DE NOTAS --- */
+        .notes-scroll-area {
+            flex: 1;
+            overflow-y: auto;
+            padding-bottom: 90px; /* Garante que o botão + não cubra a última nota */
+        }
+
+        .empty-state {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 60%;
+            color: #ccc;
+            font-size: 18px;
+        }
+
+        /* Estrutura do Swipe (Deslizar para excluir) */
+        .note-item-wrapper {
+            position: relative;
+            width: 100%;
+            overflow: hidden;
+            border-bottom: 1px solid #e5e7eb;
+            background-color: var(--delete-red);
+            user-select: none;
+        }
+
+        .note-item-content {
+            background-color: var(--note-yellow);
+            padding: 14px 16px;
+            position: relative;
+            z-index: 2;
+            transition: transform 0.2s ease-out;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-height: 74px;
+            justify-content: center;
+        }
+
+        .note-title {
+            font-weight: bold;
+            font-size: 16px;
+            color: #000;
+            word-break: break-word;
+        }
+
+        .note-body {
+            font-size: 14px;
+            color: #333;
+            word-break: break-word;
+        }
+
+        .note-delete-btn {
+            position: absolute;
+            right: 0;
+            top: 0;
+            height: 100%;
+            width: 80px;
+            background-color: var(--delete-red);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1;
+            color: #000;
+            font-size: 22px;
+            cursor: pointer;
+        }
+
+        /* --- BOTÃO FLUTUANTE ADICIONAR (+) --- */
+        .fab-btn {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background-color: #3b82f6;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 28px;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 10;
+            transition: transform 0.1s;
+        }
+        
+        .fab-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* --- FOLHA PAUTADA (Criação e Edição) --- */
+        #screen-edit, #screen-view {
+            background-color: var(--note-yellow);
+        }
+
+        .edit-header {
+            display: flex;
+            justify-content: space-between;
+            padding: 16px 24px;
+            background: var(--note-yellow);
+        }
+
+        .back-btn {
+            color: #666;
+            font-size: 18px;
+            font-weight: bold;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+
+        .save-btn {
+            color: #3b82f6;
+            font-size: 18px;
+            font-weight: bold;
+            background: none;
+            border: none;
+            cursor: pointer;
+            margin-left: auto;
+        }
+
+        .notebook-paper {
+            flex: 1;
+            background: var(--note-yellow);
+            background-image: linear-gradient(#e5e0a3 1px, transparent 1px);
+            background-size: 100% 28px;
+            padding: 4px 24px 24px 55px; /* Alinhamento corrigido para clique livre */
+            position: relative;
+            border-left: 2px solid #ff8a8a; 
+        }
+
+        .notebook-paper textarea {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            border: none;
+            outline: none;
+            resize: none;
+            font-size: 16px;
+            line-height: 28px;
+            color: #000;
+        }
+
+        /* --- MODAL DE SAÍDA (FIEL À SUA IMAGEM) --- */
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            background-color: #edf2f7; 
+            width: 85%;
+            max-width: 340px;
+            border-radius: 28px; 
+            padding: 24px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #111827;
+        }
+
+        .modal-body-text {
+            font-size: 15px;
+            color: #4b5563;
+            line-height: 1.4;
+        }
+
+        .modal-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 24px;
+            margin-top: 16px;
+        }
+
+        .modal-btn {
+            background: none;
+            border: none;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 4px 8px;
+        }
+
+        .modal-btn.stay, .modal-btn.exit {
+            color: #4b77ff; 
+        }
+    </style>
+</head>
+<body>
+
+    <div class="phone-container">
+
+        <div id="screen-main" class="screen active">
+            <div class="gnotes-header">Gnotes</div>
+            
+            <div class="search-container">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="search-input" placeholder="">
+                    <i class="fa-solid fa-microphone"></i>
+                </div>
+            </div>
+
+            <div class="notes-scroll-area" id="notes-list-container">
+                </div>
+
+            <button class="fab-btn" id="go-to-add-btn">+</button>
+        </div>
+
+        <div id="screen-edit" class="screen">
+            <div class="edit-header">
+                <button class="back-btn" id="back-edit-btn"><i class="fa-solid fa-chevron-left"></i> Voltar</button>
+                <button class="save-btn" id="save-note-btn">Salvar</button>
+            </div>
+            
+            <div class="notebook-paper">
+                <textarea id="note-textarea" placeholder="Digite sua nota aqui..."></textarea>
+            </div>
+        </div>
+
+        <div id="screen-view" class="screen">
+            <div class="edit-header">
+                <button class="back-btn" id="back-view-btn"><i class="fa-solid fa-chevron-left"></i> Voltar</button>
+                <button class="save-btn" id="update-note-btn">Salvar</button>
+            </div>
+            
+            <div class="notebook-paper">
+                <textarea id="view-textarea" placeholder="Editar nota..."></textarea>
+            </div>
+        </div>
+
+        <div class="modal-overlay" id="exit-modal">
+            <div class="modal-card">
+                <div class="modal-title">Sair do Gnotes</div>
+                <div class="modal-body-text">
+                    Deseja sair do aplicativo?<br>Por favor, confirme sua ação.
+                </div>
+                <div class="modal-actions">
+                    <button class="modal-btn stay" id="btn-stay">Permanecer</button>
+                    <button class="modal-btn exit" id="btn-exit">Sair</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Memória interna do app
+        let notes = [];
+        let currentEditingId = null;
+
+        // Mapeamento de Elementos
+        const screenMain = document.getElementById('screen-main');
+        const screenEdit = document.getElementById('screen-edit');
+        const screenView = document.getElementById('screen-view');
+        const notesListContainer = document.getElementById('notes-list-container');
+        const noteTextarea = document.getElementById('note-textarea');
+        const viewTextarea = document.getElementById('view-textarea');
+        const searchInput = document.getElementById('search-input');
+        const exitModal = document.getElementById('exit-modal');
+
+        const goToAddBtn = document.getElementById('go-to-add-btn');
+        const saveNoteBtn = document.getElementById('save-note-btn');
+        const updateNoteBtn = document.getElementById('update-note-btn');
+        const backEditBtn = document.getElementById('back-edit-btn');
+        const backViewBtn = document.getElementById('back-view-btn');
+        const btnStay = document.getElementById('btn-stay');
+        const btnExit = document.getElementById('btn-exit');
+
+        // INTERCEPTAÇÃO DO BOTÃO VOLTAR DO CELULAR (History API)
+        function pushAppHistory() {
+            window.history.pushState({ appRoute: true }, '');
+        }
+        pushAppHistory();
+
+        window.onpopstate = function () {
+            if (screenMain.classList.contains('active')) {
+                exitModal.classList.add('active');
+                pushAppHistory();
+            } else if (screenEdit.classList.contains('active')) {
+                closeToMain(screenEdit);
+            } else if (screenView.classList.contains('active')) {
+                closeToMain(screenView);
+            }
+        };
+
+        function closeToMain(currentScreen) {
+            currentScreen.classList.remove('active');
+            screenMain.classList.add('active');
+            currentEditingId = null;
+            pushAppHistory();
+        }
+
+        // Eventos do Modal
+        btnStay.addEventListener('click', () => exitModal.classList.remove('active'));
+        btnExit.addEventListener('click', () => {
+            window.close();
+            exitModal.classList.remove('active');
+            alert("Ação Sair Confirmada! (Em ambiente nativo mobile, o app fecharia agora).");
+        });
+
+        // Abrir Criação de Nota (Tela 2)
+        goToAddBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            noteTextarea.value = ''; 
+            screenMain.classList.remove('active');
+            screenEdit.classList.add('active');
+            setTimeout(() => noteTextarea.focus(), 80);
+        });
+
+        // Botões Voltar manuais nas barras superiores
+        backEditBtn.addEventListener('click', () => closeToMain(screenEdit));
+        backViewBtn.addEventListener('click', () => closeToMain(screenView));
+
+        // Salvar Nota
+        saveNoteBtn.addEventListener('click', () => {
+            const text = noteTextarea.value.trim();
+            if (text.length > 0) {
+                const lines = text.split('\n');
+                const title = lines[0];
+                const body = lines.slice(1).join(' ') || title;
+
+                notes.unshift({ id: Date.now(), text, title, body });
+                renderNotes();
+            }
+            closeToMain(screenEdit);
+        });
+
+        // Atualizar Nota Existente
+        updateNoteBtn.addEventListener('click', () => {
+            const text = viewTextarea.value.trim();
+            if (text.length > 0 && currentEditingId !== null) {
+                const lines = text.split('\n');
+                const title = lines[0];
+                const body = lines.slice(1).join(' ') || title;
+
+                const index = notes.findIndex(n => n.id === currentEditingId);
+                if (index !== -1) {
+                    notes[index] = { id: currentEditingId, text, title, body };
+                }
+                renderNotes();
+            }
+            closeToMain(screenView);
+        });
+
+        function openNoteView(id) {
+            const note = notes.find(n => n.id === id);
+            if (note) {
+                currentEditingId = id;
+                viewTextarea.value = note.text;
+                screenMain.classList.remove('active');
+                screenView.classList.add('active');
+                setTimeout(() => viewTextarea.focus(), 80);
+            }
+        }
+
+        function deleteNote(id) {
+            notes = notes.filter(note => note.id !== id);
+            renderNotes();
+        }
+
+        searchInput.addEventListener('input', () => renderNotes(searchInput.value));
+
+        // Renderização com suporte completo a Gestos (Swipe)
+        function renderNotes(filterText = '') {
+            notesListContainer.innerHTML = '';
+            const filtered = notes.filter(n => n.text.toLowerCase().includes(filterText.toLowerCase()));
+
+            if (filtered.length === 0) {
+                notesListContainer.innerHTML = `<div class="empty-state">${filterText ? 'Nenhuma nota encontrada' : 'Nenhuma nota criada ainda.'}</div>`;
+                return;
+            }
+
+            filtered.forEach(note => {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'note-item-wrapper';
+                wrapper.innerHTML = `
+                    <div class="note-delete-btn" onclick="event.stopPropagation(); deleteNote(${note.id});">
+                        <i class="fa-regular fa-trash-can"></i>
+                    </div>
+                    <div class="note-item-content">
+                        <div class="note-title">${note.title}</div>
+                        <div class="note-body">${note.body}</div>
+                    </div>
+                `;
+
+                notesListContainer.appendChild(wrapper);
+
+                const content = wrapper.querySelector('.note-item-content');
+                let startX = 0, currentX = 0, isSwiping = false;
+                const maxSwipe = -80;
+
+                // Clique Simples seguro para abrir nota
+                content.addEventListener('click', (e) => {
+                    if (Math.abs(currentX) < 10) openNoteView(note.id);
+                });
+
+                // Gestos Touch (Mobile)
+                content.addEventListener('touchstart', (e) => {
+                    startX = e.touches[0].clientX;
+                    isSwiping = true;
+                    content.style.transition = 'none';
+                }, {passive: true});
+
+                content.addEventListener('touchmove', (e) => {
+                    if (!isSwiping) return;
+                    currentX = e.touches[0].clientX - startX;
+                    if (currentX > 0) currentX = 0;
+                    if (currentX < maxSwipe) currentX = maxSwipe;
+                    content.style.transform = `translateX(${currentX}px)`;
+                }, {passive: true});
+
+                content.addEventListener('touchend', () => {
+                    isSwiping = false;
+                    content.style.transition = 'transform 0.2s ease-out';
+                    if (currentX < maxSwipe / 2) {
+                        content.style.transform = `translateX(${maxSwipe}px)`;
+                    } else {
+                        content.style.transform = 'translateX(0px)';
+                        currentX = 0;
+                    }
+                });
+            });
+        }
+
+        renderNotes();
+    </script>
+</body>
+</html>
